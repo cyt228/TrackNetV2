@@ -137,18 +137,18 @@ def main(opt):
             if b_save_txt:
                 f_save_txt.write('{},{},{},{}\n'.format(count, visible, cx, cy))
 
-            if b_view_img:
-                cv2.imwrite('{}/{}.png'.format(img_save_path, count), imgs[i])
-                cv2.imshow(source_name, imgs[i])
-                cv2.waitKey(1)
+            # if b_view_img:
+            #     cv2.imwrite('{}/{}.png'.format(img_save_path, count), imgs[i])
+            #     cv2.imshow(source_name, imgs[i])
+            #     cv2.waitKey(1)
 
             out.write(imgs[i])
             print("{} ---- visible: {}  cx: {}  cy: {}".format(count, visible, cx, cy))
 
             count += 1
 
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            break
+        # if cv2.waitKey(1) & 0xFF == ord('q'):
+            # break
 
     if b_save_txt:
         # 每次识别3张，最后可能有1-2张没有识别，补0
@@ -160,7 +160,7 @@ def main(opt):
 
     out.release()
     vid_cap.release()
-    cv2.destroyAllWindows()
+    # cv2.destroyAllWindows()
 
 
 if __name__ == '__main__':

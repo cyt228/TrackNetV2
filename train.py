@@ -1,9 +1,10 @@
 import torch
 import torchvision
-
+import math
 import os
 import sys
 import numpy as np
+import time
 from pathlib import Path
 from tqdm import tqdm
 from argparse import ArgumentParser
@@ -77,6 +78,7 @@ def training_loop(device, model, optimizer, lr_scheduler, train_loader, val_load
     log_writer = SummaryWriter(log_dir)
 
     for epoch in range(start_epoch, epochs):
+        epoch_start = time.time()
         print("\n==================================================================================================")
         tqdm.write("Epoch: {} / {}\n".format(epoch, epochs))
         running_loss = 0.0
@@ -166,6 +168,9 @@ def training_loop(device, model, optimizer, lr_scheduler, train_loader, val_load
             torch.save(checkpoint, cur_ckpt)
             os.system('ln -sf {} {}'.format(cur_ckpt, latest_ckpt))
             print("save checkpoint {}".format(cur_ckpt))
+        epoch_end = time.time()
+        epoch_time = epoch_end - epoch_start
+        print(f"Epoch {epoch} finished in {epoch_time:.2f} seconds")
 
 
 def parse_opt():
@@ -175,7 +180,7 @@ def parse_opt():
     parser.add_argument('--weights', type=str, default=ROOT / 'best.pt', help='Path to trained model weights.')
     parser.add_argument('--epochs', type=int, default=100, help='total training epochs')
     parser.add_argument('--imgsz', '--img', '--img-size', nargs='+', type=int, default=[288, 512], help='image size h,w')
-    parser.add_argument('--batch-size', type=int, default=16, help='total batch size for all GPUs, -1 for autobatch')
+    parser.add_argument('--batch-size', type=int, default=8, help='total batch size for all GPUs, -1 for autobatch')
     parser.add_argument('--project', default=ROOT / 'runs/train', help='save results to project/name')
     parser.add_argument('--resume', action='store_true', help='whether load checkpoint for resume')
 
@@ -184,12 +189,18 @@ def parse_opt():
 
 
 def main(opt):
+    
     d_save_dir = str(opt.project)
     f_weights = str(opt.weights)
     epochs = opt.epochs
     batch_size = opt.batch_size
     f_data = str(opt.data)
     imgsz = opt.imgsz
+    warmup = 3
+    def lr_lambda(epoch):
+        if epoch < warmup:
+            return (epoch + 1) / warmup
+        return 0.5 * (1 + math.cos(math.pi * (epoch - warmup) / max(1, epochs - warmup)))
 
     start_epoch = 0
 
@@ -203,34 +214,75 @@ def main(opt):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     model = TrackNet().to(device)
 
-    optimizer = torch.optim.Adadelta(model.parameters(), lr=0.99)
+    from torchsummary import summary
+
+    print("========== Debug: Model Summary ==========")
+    model_cpu = TrackNet().to("cpu")
+    summary(model_cpu, (9, imgsz[0], imgsz[1]), device="cpu")
+
+    dummy = torch.randn(1, 9, imgsz[0], imgsz[1]).to(device)
+    out = model(dummy)
+    print(f"Input shape: {dummy.shape}")
+    print(f"Output shape: {out.shape}")
+
+    # optimizer = torch.optim.Adadelta(model.parameters(), lr=0.99)
 
     # lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer=optimizer, T_max=epochs)
-    lr_scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer=optimizer, gamma=0.9)
+    # lr_scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer=optimizer, gamma=0.9)
+
 
     if opt.resume:
         default_ckpt = "{}/checkpoint/ckpt_latest.pt".format(d_save_dir)
         checkpoint = torch.load(default_ckpt)
 
         model.load_state_dict(checkpoint['net'])
+        # 這裡 optimizer / scheduler 要先初始化，才能 load_state_dict
+        params = filter(lambda p: p.requires_grad, model.parameters())
+        optimizer = torch.optim.AdamW(params, lr=1e-4, weight_decay=1e-4)
+        lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
         optimizer.load_state_dict(checkpoint['optimizer'])
         start_epoch = checkpoint['epoch']
         lr_scheduler.load_state_dict(checkpoint['lr_scheduler'])
 
         print("load checkpoint {}".format(default_ckpt))
     else:
+        # PG1 only load backbone weights, and freeze them
         if os.path.exists(f_weights):
             print("load pretrain weights {}".format(f_weights))
-            model.load_state_dict(torch.load(f_weights))
+            state = torch.load(f_weights, map_location=device)
+
+            # ALLOW head different weights
+            missing, unexpected = model.load_state_dict(state, strict=False)
+            print("missing:", missing, "unexpected:", unexpected)
+
+            # REBUILD head（假設是單通道 heatmap輸出）
+            import torch.nn as nn
+            model.conv2d_18 = nn.Conv2d(model.conv2d_18.in_channels, 1, kernel_size=1)
+
+            # FREEZE backbone
+            for n, p in model.named_parameters():
+                p.requires_grad = n.startswith("conv2d_18")
         else:
             print("train from scratch")
+
+        params = filter(lambda p: p.requires_grad, model.parameters())
+        optimizer = torch.optim.AdamW(params, lr=1e-4, weight_decay=1e-4)
+
+        lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+        # ====================== original
+        # if os.path.exists(f_weights):
+        #     print("load pretrain weights {}".format(f_weights))
+        #     model.load_state_dict(torch.load(f_weights))
+        # else:
+        #     print("train from scratch")
+        # ======================
 
     train_loader = create_dataloader(train_path, imgsz, batch_size=batch_size, augment=True, shuffle=True) # augment in training
     val_loader = create_dataloader(val_path, imgsz, batch_size=batch_size)
 
 
     training_loop(device, model, optimizer, lr_scheduler, train_loader, val_loader, start_epoch, epochs, d_save_dir)
-
 
 
 if __name__ == '__main__':
