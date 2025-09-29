@@ -1,0 +1,13 @@
+
+NOTICE: Existing SQLite export found: /tmp/nsys-report-fe86.sqlite
+        It is assumed file was previously exported from: /tmp/nsys-report-fe86.nsys-rep
+        Consider using --force-export=true if needed.
+
+Processing [/tmp/nsys-report-fe86.sqlite] with [/opt/nvidia/nsight-systems/2023.4.4/host-linux-x64/reports/gpumemsizesum.py]... 
+Total (MB),Count,Avg (MB),Med (MB),Min (MB),Max (MB),StdDev (MB),Operation
+2244.849,523,4.292,3.539,0.000,10.617,4.395,[CUDA memcpy Host-to-Device]
+1373.110,466,2.947,3.539,1.769,3.539,0.836,[CUDA memcpy Device-to-Device]
+1371.341,465,2.949,1.769,1.769,5.308,1.670,[CUDA memcpy Peer-to-Peer]
+1104.151,478,2.310,3.539,0.000,3.539,1.671,[CUDA memcpy Device-to-Host]
+157.819,2136,0.074,0.000,0.000,67.109,1.607,[CUDA memset]
+

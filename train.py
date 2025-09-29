@@ -9,6 +9,8 @@ from pathlib import Path
 from tqdm import tqdm
 from argparse import ArgumentParser
 from tensorboardX import SummaryWriter
+import torch.nn as nn
+
 
 from models.tracknet import TrackNet
 from utils.dataloaders import create_dataloader
@@ -139,11 +141,14 @@ def training_loop(device, model, optimizer, lr_scheduler, train_loader, val_load
 
             if epoch % checkpoint_period == checkpoint_period - 1:
                 tqdm.write('\n--- Saving weights to: {}/last.pt ---'.format(save_dir))
-                torch.save(model.state_dict(), '{}/last.pt'.format(save_dir))
+                # torch.save(model.state_dict(), '{}/last.pt'.format(save_dir))
+                torch.save(model.module.state_dict(), '{}/last.pt'.format(save_dir))
+
 
                 if best:
                     tqdm.write('--- Saving weights to: {}/best.pt ---'.format(save_dir))
-                    torch.save(model.state_dict(), '{}/best.pt'.format(save_dir))
+                    # torch.save(model.state_dict(), '{}/best.pt'.format(save_dir))
+                    torch.save(model.module.state_dict(), '{}/best.pt'.format(save_dir))
 
         tensorboard_log(log_writer, "Train", running_loss / ((batch_index+1)*X.shape[0]), TP, TN, FP1, FP2, FN, epoch)
 
@@ -212,18 +217,22 @@ def main(opt):
 
 
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    model = TrackNet().to(device)
+    
+    # model = TrackNet().to(device)
+    # using multigpu 
+    model = TrackNet()
 
-    from torchsummary import summary
 
-    print("========== Debug: Model Summary ==========")
-    model_cpu = TrackNet().to("cpu")
-    summary(model_cpu, (9, imgsz[0], imgsz[1]), device="cpu")
+    # from torchsummary import summary
 
-    dummy = torch.randn(1, 9, imgsz[0], imgsz[1]).to(device)
-    out = model(dummy)
-    print(f"Input shape: {dummy.shape}")
-    print(f"Output shape: {out.shape}")
+    # print("========== Debug: Model Summary ==========")
+    # model_cpu = TrackNet().to("cpu")
+    # summary(model_cpu, (9, imgsz[0], imgsz[1]), device="cpu")
+
+    # dummy = torch.randn(1, 9, imgsz[0], imgsz[1]).to(device)
+    # out = model(dummy)
+    # print(f"Input shape: {dummy.shape}")
+    # print(f"Output shape: {out.shape}")
 
     # optimizer = torch.optim.Adadelta(model.parameters(), lr=0.99)
 
@@ -256,12 +265,12 @@ def main(opt):
             print("missing:", missing, "unexpected:", unexpected)
 
             # REBUILD head（假設是單通道 heatmap輸出）
-            import torch.nn as nn
             model.conv2d_18 = nn.Conv2d(model.conv2d_18.in_channels, 1, kernel_size=1)
 
             # FREEZE backbone
             for n, p in model.named_parameters():
                 p.requires_grad = n.startswith("conv2d_18")
+                
         else:
             print("train from scratch")
 
@@ -269,6 +278,9 @@ def main(opt):
         optimizer = torch.optim.AdamW(params, lr=1e-4, weight_decay=1e-4)
 
         lr_scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+    model = nn.DataParallel(model) 
+    model = model.to(device)
 
         # ====================== original
         # if os.path.exists(f_weights):

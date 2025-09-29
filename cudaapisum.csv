@@ -1,0 +1,31 @@
+
+NOTICE: Existing SQLite export found: /tmp/nsys-report-fe86.sqlite
+        It is assumed file was previously exported from: /tmp/nsys-report-fe86.nsys-rep
+        Consider using --force-export=true if needed.
+
+Processing [/tmp/nsys-report-fe86.sqlite] with [/opt/nvidia/nsight-systems/2023.4.4/host-linux-x64/reports/cudaapisum.py]... 
+Time (%),Total Time (ns),Num Calls,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+66.1,4589101533,1932,2375311.4,40310.5,2367,28956727,6767659.1,cudaMemcpyAsync
+25.6,1779287361,118879,14967.2,9781.0,3249,38269823,253701.7,cudaLaunchKernel
+2.1,146864864,276,532119.1,248388.0,2687,21429544,1608516.9,cudaMalloc
+1.5,105550852,35384,2983.0,2484.0,555,7175536,38338.8,cudaEventRecord
+1.5,105549054,14,7539218.1,139725.5,11737,40497304,14722202.5,cudaHostAlloc
+0.6,40754291,16,2547143.2,1627.5,418,19491761,5770213.8,cudaFree
+0.5,35908953,3720,9652.9,8327.5,3929,111266,6818.0,cudaLaunchKernelExC_v11060
+0.4,30504701,920,33157.3,8098.0,3787,129605,36659.7,cudaStreamSynchronize
+0.4,25613678,2453,10441.8,8278.0,191,87370,8487.7,cudaMemsetAsync
+0.3,23929470,27293,876.8,710.0,427,41080,1506.7,cudaStreamIsCapturing_v10000
+0.3,22521417,8379,2687.8,1078.0,490,187354,5319.1,cudaStreamWaitEvent
+0.2,16472268,97,169817.2,9117.0,2527,4867568,685300.8,cudaStreamCreateWithFlags
+0.2,10559147,1021,10342.0,2083.0,388,3223996,142035.6,cudaOccupancyMaxActiveBlocksPerMultiprocessor
+0.1,4843059,13,372543.0,367309.0,323690,461667,39121.9,cudaGetDeviceProperties_v2_v12000
+0.1,3844780,3720,1033.5,784.0,288,30256,1629.0,cudaStreamGetCaptureInfo_v2_v11030
+0.0,3047572,1031,2955.9,2110.0,344,30139,3123.6,cudaEventCreateWithFlags
+0.0,1138255,930,1223.9,1051.0,442,18490,1368.6,cudaEventDestroy
+0.0,741345,2681,276.5,186.0,91,17648,823.0,cuGetProcAddress_v2
+0.0,409302,11,37209.3,11567.0,9518,180843,57642.2,cudaStreamDestroy
+0.0,238105,424,561.6,236.0,187,29297,1768.0,cudaThreadExchangeStreamCaptureMode_v10010
+0.0,41733,28,1490.5,370.5,207,16249,4127.8,cuGetProcAddress
+0.0,26064,8,3258.0,2385.5,1660,8346,2247.0,cuInit
+0.0,4584,8,573.0,186.0,120,3215,1069.2,cuModuleGetLoadingMode
+
